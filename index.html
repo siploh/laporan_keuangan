@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Laporan Keuangan Interaktif</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.css" rel="stylesheet">
+<style>
+/* General */
+body { font-family: 'Poppins', sans-serif; background: #f4f7fa; margin:0; color:#333; position:relative; }
+header { background: linear-gradient(90deg,#4f46e5,#2563eb); color:white; padding:20px; text-align:center; font-size:1.6em; font-weight:600; letter-spacing:1px; box-shadow:0 4px 8px rgba(0,0,0,0.1); position:relative; }
+#logoutBtn { position:absolute; top:20px; right:20px; padding:8px 12px; border:none; border-radius:6px; background:#ef4444; color:white; cursor:pointer; display:none; }
+
+/* Container */
+.container { max-width:1100px; margin:20px auto; padding:20px; background:white; border-radius:16px; box-shadow:0 6px 20px rgba(0,0,0,0.1); display:none; }
+
+/* Form transaksi dan filter */
+form, .filter { display:grid; grid-template-columns:2fr 1fr 1fr auto; gap:10px; margin-bottom:15px; }
+input, select, button { padding:12px; border-radius:8px; border:1px solid #ccc; font-size:1em;}
+button { background:#2563eb; color:white; border:none; cursor:pointer; transition:0.3s;}
+button:hover { background:#1e40af; }
+
+/* Cards */
+.cards { display:flex; flex-wrap:wrap; gap:15px; margin-bottom:20px; }
+.card { flex:1; min-width:140px; padding:15px; border-radius:12px; background:#f1f5f9; box-shadow:0 4px 12px rgba(0,0,0,0.1); text-align:center; transition:0.3s; opacity:0; }
+.card h3 { margin-bottom:8px; font-size:0.95em; color:#555; }
+.card p { font-size:1.3em; font-weight:600; }
+.income-card { background:#d1fae5; color:green;}
+.expense-card { background:#fee2e2; color:red;}
+.saldo-card { background:#bfdbfe; color:#1e40af;}
+
+/* Table */
+table { width:100%; border-collapse:collapse; margin-top:10px;}
+th, td { padding:10px 8px; text-align:left; border-bottom:1px solid #ddd; font-size:0.95em; transition:0.3s; }
+th { background:#2563eb; color:white; text-transform:uppercase; letter-spacing:0.5px; }
+tr:nth-child(even) { background:#f9fafb; }
+tr:hover { background:#e0e7ff; box-shadow:0 4px 12px rgba(0,0,0,0.05);}
+.income { color:green; font-weight:500; }
+.expense { color:red; font-weight:500; }
+.deleteBtn { background:#ef4444; color:white; border:none; padding:6px 12px; border-radius:6px; cursor:pointer; transition:0.3s; font-size:0.9em; }
+.deleteBtn:hover { background:#b91c1c; }
+
+/* Toast */
+#toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(20px); 
+    background:#2563eb; color:white; padding:12px 20px; border-radius:8px; box-shadow:0 4px 10px rgba(0,0,0,0.2); font-size:0.95em; opacity:0; pointer-events:none; transition: opacity 0.5s, transform 0.5s; z-index:9999; }
+
+/* Mobile */
+@media(max-width:768px) {
+  form, .filter { grid-template-columns:1fr; }
+  .cards { flex-direction:column; }
+  table, thead, tbody, th, td, tr { display:block; width:100%; }
+  thead tr { display:none; }
+  tr { margin-bottom:12px; border:1px solid #ddd; border-radius:10px; padding:10px; background:#fff; box-shadow:0 2px 8px rgba(0,0,0,0.05);}
+  td { text-align:right; padding:8px 10px; position:relative; word-break:break-word; }
+  td::before { content: attr(data-label); position:absolute; left:10px; width:45%; text-align:left; font-weight:600; font-size:0.9em; color:#555; }
+  .deleteBtn { width:100%; margin-top:6px; padding:10px; font-size:1em; }
+}
+
+/* Login overlay */
+#loginOverlay {
+  position: fixed; top:0; left:0; width:100%; height:100%;
+  background:rgba(0,0,0,0.6); display:flex; justify-content:center; align-items:center;
+  z-index:9999;
+}
+#loginBox { background:white; padding:20px; border-radius:12px; width:90%; max-width:500px; }
+#loginBox h2 { margin-bottom:15px; }
+#loginBox input { width:100%; padding:10px; margin-bottom:15px; font-size:1em; border-radius:6px; border:1px solid #ccc; }
+#loginBox button { width:100%; padding:10px; font-size:1em; border-radius:6px; background:#2563eb; color:white; border:none; cursor:pointer; transition:0.3s; }
+#loginBox button:hover { background:#1e40af; }
+#loginBoxInner { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; }
+#loginBoxInner img { max-width:150px; margin-right:20px; border-radius:12px; }
+@media(max-width:480px){
+  #loginBoxInner { flex-direction:column; }
+  #loginBoxInner img { margin:0 0 15px 0; }
+}
+</style>
+</head>
+<body>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- Login overlay -->
+<div id="loginOverlay">
+  <div id="loginBox">
+    <div id="loginBoxInner">
+      <img src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png" alt="Login Illustration">
+      <div>
+        <h2>Login</h2>
+        <input type="password" id="passwordInput" placeholder="Masukkan password">
+        <br><br>
+        <button id="loginBtn">Login</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Header -->
+<header data-aos="fade-down">
+  Laporan Keuangan Interaktif
+  <button id="logoutBtn" onclick="logout()">Logout</button>
+</header>
+
+<!-- Main container -->
+<div class="container" id="mainContent">
+  <!-- Form transaksi -->
+  <form id="transactionForm" data-aos="fade-right" data-aos-delay="100">
+    <input type="text" id="keterangan" placeholder="Keterangan" required>
+    <input type="number" id="nominal" placeholder="Nominal (Rp)" required>
+    <select id="tipe" required>
+      <option value="">Pilih Tipe</option>
+      <option value="masuk">Pemasukan</option>
+      <option value="keluar">Pengeluaran</option>
+    </select>
+    <button type="submit">Tambah</button>
+  </form>
+
+  <!-- Filter tanggal -->
+  <div class="filter" data-aos="fade-left" data-aos-delay="200">
+    <label>Dari: <input type="date" id="startDate"></label>
+    <label>Sampai: <input type="date" id="endDate"></label>
+    <button type="button" id="filterBtn">Filter</button>
+    <button type="button" id="resetBtn">Reset</button>
+  </div>
+
+  <!-- Cards -->
+  <div class="cards">
+    <div class="card income-card" data-aos="zoom-in" data-aos-delay="300">
+      <h3>Total Pemasukan</h3>
+      <p id="totalIncome">Rp 0</p>
+    </div>
+    <div class="card expense-card" data-aos="zoom-in" data-aos-delay="400">
+      <h3>Total Pengeluaran</h3>
+      <p id="totalExpense">Rp 0</p>
+    </div>
+    <div class="card saldo-card" id="saldoCard" data-aos="zoom-in" data-aos-delay="500">
+      <h3>Saldo</h3>
+      <p id="saldo">Rp 0</p>
+    </div>
+  </div>
+
+  <!-- Tabel transaksi -->
+  <table id="transaksiTable" data-aos="fade-up" data-aos-delay="600">
+    <thead>
+      <tr>
+        <th>No</th>
+        <th>Keterangan</th>
+        <th>Nominal</th>
+        <th>Tipe</th>
+        <th>Tanggal</th>
+        <th>Aksi</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.js"></script>
+<script>
+AOS.init({ duration: 800, once: true, easing:'ease-in-out' });
+
+// Toast
+function showToast(message, type='success'){
+    const toast=document.getElementById('toast');
+    toast.textContent=message;
+    toast.style.background=type==='success'?'#16a34a':'#ef4444';
+    toast.style.opacity='1';
+    toast.style.transform='translateX(-50%) translateY(0)';
+    setTimeout(()=>{ toast.style.opacity='0'; toast.style.transform='translateX(-50%) translateY(20px)'; }, 2500);
+}
+
+// Logout
+function logout(){
+    localStorage.removeItem('isLoggedIn');
+    document.getElementById('mainContent').style.display='none';
+    document.getElementById('logoutBtn').style.display='none';
+    document.getElementById('loginOverlay').style.display='flex';
+}
+
+// Login check
+window.addEventListener('DOMContentLoaded', ()=>{
+    if(localStorage.getItem('isLoggedIn')==='true'){
+        document.getElementById('loginOverlay').style.display='none';
+        document.getElementById('mainContent').style.display='block';
+        document.getElementById('logoutBtn').style.display='block';
+        loadData();
+    }
+});
+
+document.getElementById('loginBtn').addEventListener('click', ()=>{
+    const pass=document.getElementById('passwordInput').value;
+    if(pass==='bawahtangga'){
+        localStorage.setItem('isLoggedIn','true');
+        document.getElementById('loginOverlay').style.display='none';
+        document.getElementById('mainContent').style.display='block';
+        document.getElementById('logoutBtn').style.display='block';
+        showToast('Login berhasil!','success');
+        loadData();
+    } else { showToast('Password salah!','error'); }
+});
+
+/* ===== Transaksi Script ===== */
+const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwvkNNIUnZU-47EnfvsqSHdhoZtzskd6dMVzBSiXR7abJECE7gGj5wujtTZXkGOPSVr/exec";
+const form=document.getElementById("transactionForm");
+const tableBody=document.querySelector("#transaksiTable tbody");
+const totalIncome=document.getElementById("totalIncome");
+const totalExpense=document.getElementById("totalExpense");
+const saldoDisplay=document.getElementById("saldo");
+const saldoCard=document.getElementById("saldoCard");
+const startDateInput=document.getElementById("startDate");
+const endDateInput=document.getElementById("endDate");
+const filterBtn=document.getElementById("filterBtn");
+const resetBtn=document.getElementById("resetBtn");
+let transaksi=[];
+
+// Tambah transaksi
+form.addEventListener("submit", e=>{
+    e.preventDefault();
+    const keterangan=document.getElementById("keterangan").value;
+    const nominal=parseInt(document.getElementById("nominal").value);
+    const tipe=document.getElementById("tipe").value;
+
+    fetch(WEB_APP_URL,{method:"POST",body:JSON.stringify({keterangan,nominal,tipe})})
+    .then(res=>res.json())
+    .then(()=>{ loadData(); form.reset(); showToast("Transaksi berhasil ditambahkan!", "success"); })
+    .catch(()=>showToast("Gagal menambahkan transaksi!","error"));
+});
+
+// Format tanggal
+function formatTanggal(date){
+    const d=date.getDate().toString().padStart(2,'0');
+    const m=(date.getMonth()+1).toString().padStart(2,'0');
+    const y=date.getFullYear();
+    return `${d}/${m}/${y}`;
+}
+
+// Load data
+function loadData(){
+    fetch(WEB_APP_URL)
+    .then(res=>res.json())
+    .then(data=>{
+        transaksi=data.map(t=>{ t.tanggal=new Date(t.tanggal); return t; });
+        renderTable(transaksi);
+        updateCards(transaksi);
+        AOS.refresh();
+    })
+    .catch(()=>showToast("Gagal memuat data!","error"));
+}
+
+// Render tabel
+function renderTable(dataArray){
+    tableBody.innerHTML="";
+    dataArray.forEach((t,i)=>{
+        const row=document.createElement("tr");
+        row.setAttribute('data-aos','fade-up');
+        row.setAttribute('data-aos-delay',(i*50).toString());
+        row.innerHTML=`
+            <td data-label="No">${i+1}</td>
+            <td data-label="Keterangan">${t.keterangan}</td>
+            <td data-label="Nominal" class="${t.tipe==='masuk'?'income':'expense'}">Rp ${parseInt(t.nominal).toLocaleString()}</td>
+            <td data-label="Tipe">${t.tipe==='masuk'?'Pemasukan':'Pengeluaran'}</td>
+            <td data-label="Tanggal">${formatTanggal(t.tanggal)}</td>
+            <td data-label="Aksi"><button class="deleteBtn" data-id="${t.id}">Hapus</button></td>
+        `;
+        tableBody.appendChild(row);
+    });
+
+    document.querySelectorAll(".deleteBtn").forEach(btn=>{
+        btn.addEventListener("click", function(){
+            const id=this.getAttribute("data-id");
+            if(confirm("Apakah Anda yakin ingin menghapus transaksi ini?")){
+                fetch(WEB_APP_URL,{method:"POST",body:JSON.stringify({action:"delete",id:id})})
+                .then(()=>{ loadData(); showToast("Transaksi berhasil dihapus!","success"); })
+                .catch(()=>showToast("Gagal menghapus transaksi!","error"));
+            }
+        });
+    });
+
+    AOS.refresh();
+}
+
+// Update cards
+function updateCards(dataArray){
+    let income=0, expense=0;
+    dataArray.forEach(t=>{ if(t.tipe==='masuk') income+=parseInt(t.nominal); else expense+=parseInt(t.nominal); });
+    totalIncome.textContent="Rp "+income.toLocaleString();
+    totalExpense.textContent="Rp "+expense.toLocaleString();
+    const saldo=income-expense;
+    saldoDisplay.textContent="Rp "+saldo.toLocaleString();
+    if(saldo>=0){ saldoCard.style.backgroundColor="#d1fae5"; saldoCard.style.color="green"; }
+    else{ saldoCard.style.backgroundColor="#fee2e2"; saldoCard.style.color="red"; }
+}
+
+// Filter
+filterBtn.addEventListener("click", ()=>{
+    const start=startDateInput.value?new Date(startDateInput.value):null;
+    const end=endDateInput.value?new Date(endDateInput.value):null;
+    const filtered=transaksi.filter(t=>(!start||t.tanggal>=start)&&(!end||t.tanggal<=end));
+    renderTable(filtered); updateCards(filtered);
+});
+
+// Reset filter
+resetBtn.addEventListener("click", ()=>{
+    startDateInput.value=""; endDateInput.value="";
+    renderTable(transaksi); updateCards(transaksi);
+});
+</script>
+</body>
+</html>
